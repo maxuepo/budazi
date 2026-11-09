@@ -134,6 +134,7 @@ class Polisher:
             timeout=timeout_s,
             http2=False,
         )
+        self._effort: dict[str, str | None] = {}   # model -> reasoning_effort it accepted
 
     def warmup(self) -> None:
         """Open the TLS connection early so the first real call is fast."""
@@ -147,18 +148,30 @@ class Polisher:
                level: str = "light",
                voice_samples: list[str] | None = None) -> tuple[str, float]:
         """Return (clean_text, seconds). Raises httpx.HTTPError on failure."""
+        model = model or self.model
         body = {
-            "model": model or self.model,
+            "model": model,
             "messages": build_messages(text, glossary or [], style, level, voice_samples),
             "temperature": 0,
             "max_tokens": max(200, len(text) * 3),
-            "reasoning_effort": "none",
         }
+        # Ask for the least thinking each model allows. "low" is NOT a safe default: measured,
+        # DeepSeek V4.1 thinks 6x more tokens on "low", a local Qwen3.5 took 29 s instead of
+        # 0.7 s. So try "none" first; thinking-only models (GLM-5.3) refuse it and get "low";
+        # servers that don't know the flag get it removed. The answer is remembered per model,
+        # so only the very first call to such a model pays for the extra round trip.
+        efforts = [self._effort[model]] if model in self._effort else ["none", "low", None]
         t0 = time.perf_counter()
-        r = self.client.post("/chat/completions", json=body)
-        if r.status_code in (400, 422) and "reasoning" in r.text:
-            body.pop("reasoning_effort")  # model/server doesn't accept the flag
+        for effort in efforts:
+            if effort is None:
+                body.pop("reasoning_effort", None)
+            else:
+                body["reasoning_effort"] = effort
             r = self.client.post("/chat/completions", json=body)
+            if not (r.status_code in (400, 422) and "reasoning" in r.text):
+                if r.status_code < 400:
+                    self._effort[model] = effort
+                break
         r.raise_for_status()
         out = r.json()["choices"][0]["message"].get("content") or ""
         return _clean_output(out), time.perf_counter() - t0
