@@ -286,6 +286,14 @@ class App:
         log.info("hotkey released after %.0fms, audio %.1fs, peak %.3f", held_ms,
                  len(audio) / self.cfg.sample_rate, float(abs(audio).max()) if len(audio) else 0)
         live, self.live = self.live, None
+        audio_ms = len(audio) / self.cfg.sample_rate * 1000
+        if not self.cancelled and held_ms > 1000 and audio_ms < held_ms * 0.5:
+            # the microphone stream died during this take (the watchdog reopens it)
+            live.cancel()
+            self._set_icon(IDLE)
+            log.warning("got %.0fms of audio for a %.0fms hold: microphone dropped", audio_ms, held_ms)
+            self._ui("flash", "麦克风刚断开，已重连，请再说一次", AMBER, 2.5)
+            return
         if self.cancelled or held_ms < self.cfg.min_hold_ms:
             live.cancel()
             self._set_icon(IDLE)
@@ -425,7 +433,7 @@ class App:
         listener.start()
         from pynput import mouse
         mouse.Listener(on_click=self._on_click, on_scroll=self._on_scroll, daemon=True).start()
-        log.info("ready: hold %s and speak", self.cfg.hotkey)
+        log.info("ready: hold %s and speak (microphone: %s)", self.cfg.hotkey, self.rec.device_name)
         self.tray.run(setup=self._on_tray_ready)
         listener.stop()
         self.rec.close()
