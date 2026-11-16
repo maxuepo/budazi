@@ -38,7 +38,8 @@ IDLE, REC, BUSY = _icon("#9aa4b2"), _icon("#e5484d"), _icon("#f5a524")
 
 
 _FILLERS = {"", "yeah", "oh", "uh", "um", "hmm", "the", "a", "i",
-            "嗯", "啊", "呃", "哦", "唉", "诶", "嗯嗯", "啊啊"}
+            "嗯", "啊", "呃", "哦", "唉", "诶", "嗯嗯", "啊啊",
+            "그", "음", "네", "ん", "うん"}  # SenseVoice also hears silence as Korean/Japanese
 
 
 def _is_noise(raw: str) -> bool:
@@ -293,6 +294,15 @@ class App:
             self._set_icon(IDLE)
             log.warning("got %.0fms of audio for a %.0fms hold: microphone dropped", audio_ms, held_ms)
             self._ui("flash", "麦克风刚断开，已重连，请再说一次", AMBER, 2.5)
+            return
+        peak = float(abs(audio).max()) if len(audio) else 0.0
+        if not self.cancelled and held_ms >= self.cfg.min_hold_ms and peak < 0.001:
+            # digital silence: real rooms always have some noise (peak > 0.002). The mic is
+            # muted (hardware mute button, Windows input volume 0) or another device is used.
+            live.cancel()
+            self._set_icon(IDLE)
+            log.warning("microphone %s delivered pure silence (peak %.5f)", self.rec.device_name, peak)
+            self._ui("flash", "麦克风没声音：检查静音键 / 输入音量", AMBER, 3.0)
             return
         if self.cancelled or held_ms < self.cfg.min_hold_ms:
             live.cancel()
