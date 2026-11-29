@@ -2,7 +2,7 @@
 
 **Hold-to-talk voice typing for Windows and macOS (a personal tool)** ｜ [中文](README.md) · English
 
-*budazi* is Chinese for "no typing". In any text box, **hold Ctrl (Control on a Mac), speak, and let go**: cleaned-up text appears at your cursor. It is built for dictating long prompts to ChatGPT, Claude and other AI agents, and works for everyday typing too.
+*budazi* is Chinese for "no typing". In any text box, **double-tap Ctrl (Control on a Mac), keep the second press held while you speak, and let go**: cleaned-up text appears at your cursor. Shortcuts like Ctrl+C and Ctrl+V are never affected. It is built for dictating long prompts to ChatGPT, Claude and other AI agents, and works for everyday typing too.
 
 - 🎙 **Local speech recognition**: SenseVoice-Small runs on the CPU (no GPU needed) and handles Chinese, English and mixed speech, plus Japanese, Korean and Cantonese
 - ✍️ **AI cleanup**: removes filler words ("um", "uh", "嗯", "那个"), applies self-corrections ("no wait, make it…"), merges repetition and fixes word order. Four levels to choose from
@@ -126,9 +126,11 @@ Steps 1 to 4 are the same on Windows and macOS; after that they differ.
 
 | Action | Result |
 |---|---|
-| Hold Ctrl (Mac: Control), speak, release | The text is pasted at your cursor |
+| Double-tap Ctrl (Mac: Control), hold the second press, speak, release | The text is pasted at your cursor |
+| Double-tap Ctrl and let go both times | **Hands-free**: talk with your hands off the keyboard, tap Ctrl once more to finish, Esc to cancel (5 minutes max) |
 | While holding, press another key, click or scroll | Treated as a shortcut; the recording is cancelled |
-| Tap Ctrl, or a quick Ctrl+C | Nothing happens |
+| A single Ctrl tap, holding Ctrl, or any Ctrl+key shortcut | Nothing happens |
+| Prefer the old "hold Ctrl to record" | Set `activation = "hold"` in `config.toml` |
 | Right-click the tray icon (Mac: click the menu bar icon) | Toggle AI cleanup, switch level, **switch between cloud and local model**, re-paste the last result, open history, quit |
 
 **Four cleanup levels**
@@ -150,7 +152,11 @@ The prompts are written for Chinese speakers but handle English and mixed speech
 
 ## FAQ
 
+<<<<<<< HEAD
 - **Nothing happens when I hold Ctrl**: check for the "录音中" (recording) pill at the bottom of the screen (on a Mac, also whether the menu bar icon turns red). If not, look at `budazi.log` in the project folder.
+=======
+- **Nothing happens when I double-tap Ctrl**: on Windows, check for the "录音中" (recording) pill at the bottom of the screen; on a Mac, check whether the menu bar icon turns red. If not, look at `budazi.log` in the project folder.
+>>>>>>> 08ff426 (Start recording with a Ctrl double-tap instead of any Ctrl press)
 - **On a Mac, holding Control does nothing, or the text isn't pasted**: usually a missing permission. Check that your terminal is listed under Input Monitoring and Accessibility, then quit and reopen the terminal.
 - **Can't paste into an admin window**: Windows isolates elevated apps, so budazi has to run as administrator too.
 - **My clipboard got overwritten**: budazi restores your previous clipboard after pasting, but only text. Images are lost.

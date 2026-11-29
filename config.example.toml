@@ -2,6 +2,10 @@
 # 没有 config.toml 时程序就用这个文件。改完重启程序生效。
 
 hotkey = "ctrl"            # 按住说话的键：ctrl（左右都行）/ ctrl_r（只认右 Ctrl）/ alt_r（右 Alt / 右 Option）/ f13 ...
+activation = "double_tap"  # double_tap：连按两下 Ctrl 才录音（第二下按住=按住说话；第二下也松开=免提，再按一下 Ctrl 结束，Esc 取消）/ hold：按住 Ctrl 就录
+tap_max_ms = 300           # 按下不超过这么久算"点一下"
+double_tap_gap_ms = 400    # 两下之间最多隔这么久
+handsfree_max_s = 300      # 免提录音最长 5 分钟，到时自动结束
 min_hold_ms = 300          # 按得比这短就当误触
 ui_delay_ms = 200          # 按住超过这么久才显示"录音中"（Ctrl+C 这类快捷键不会闪提示）；录音从按下就开始，不丢字
 language = "auto"          # 语音识别语言：auto / zh / en / ja / ko / yue
