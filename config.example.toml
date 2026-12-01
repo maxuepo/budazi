@@ -38,7 +38,7 @@ skip_polish_under_chars = 6
 # ---------------- 其他 ----------------
 keep_recordings = 0        # 保存最近 N 次录音到 recordings/ 方便排查识别问题；0 = 不保存（默认）
 beep = true
-overlay = true             # 屏幕底部显示"录音中 / 整理中 / 已输入"的小浮条（仅 Windows；macOS 看菜单栏图标颜色）
+overlay = true             # 屏幕底部显示"录音中 / 整理中 / 已输入"的小浮条（macOS 录音时显示麦克风图标，菜单栏图标也会变色）
 restore_clipboard = true
 
 # 按前台程序调整风格。Windows 用进程名（小写，如 code.exe），macOS 用 App 名（小写，如 code）

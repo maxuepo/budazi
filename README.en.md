@@ -7,7 +7,7 @@
 - 🎙 **Local speech recognition**: SenseVoice-Small runs on the CPU (no GPU needed) and handles Chinese, English and mixed speech, plus Japanese, Korean and Cantonese
 - ✍️ **AI cleanup**: removes filler words ("um", "uh", "嗯", "那个"), applies self-corrections ("no wait, make it…"), merges repetition and fixes word order. Four levels to choose from
 - ⚡ **Fast**: short phrases appear about 0.5 s after you let go. Long dictation is transcribed while you speak, so after release you only wait for the cleanup
-- 🖥 **Unobtrusive**: on Windows, a small pill at the bottom of the screen shows recording and processing status without stealing focus. On a Mac, the menu bar icon changes color and plays a sound. Quick shortcuts like Ctrl+C don't trigger it
+- 🖥 **Unobtrusive**: a small pill with a microphone icon at the bottom of the screen shows recording and processing status without stealing focus. On a Mac, the menu bar icon also changes color and plays a sound. Quick shortcuts like Ctrl+C don't trigger it
 - 💻 **Windows 10 / 11 and macOS** (macOS support is experimental, see below)
 
 > Inspired by the commercial app Typeless. This is an independent, home-made tool and is not affiliated with Typeless in any way.
@@ -117,7 +117,7 @@ Steps 1 to 4 are the same on Windows and macOS; after that they differ.
 
 **How the Mac version differs**
 - You still hold **Control** to talk. Macs copy and paste with Cmd, so Control rarely clashes. To use Right Option instead, set `hotkey = "alt_r"` in `config.toml`.
-- There is no pill at the bottom of the screen. Instead the **menu bar icon turns red** while recording and amber while processing, with a short sound (Tink / Pop).
+- The same pill appears at the bottom of the screen (a red microphone and level meter while recording). The **menu bar icon also turns red** while recording and amber while processing, with a short sound (Tink / Pop).
 - Per-app styles use the app name in lower case, such as `code`, `terminal`, `iterm2` or `wechat`. The example config already includes these.
 
 ---
@@ -150,7 +150,7 @@ The prompts are written for Chinese speakers but handle English and mixed speech
 
 ## FAQ
 
-- **Nothing happens when I hold Ctrl**: on Windows, check for the "录音中" (recording) pill at the bottom of the screen; on a Mac, check whether the menu bar icon turns red. If not, look at `budazi.log` in the project folder.
+- **Nothing happens when I hold Ctrl**: check for the "录音中" (recording) pill at the bottom of the screen (on a Mac, also whether the menu bar icon turns red). If not, look at `budazi.log` in the project folder.
 - **On a Mac, holding Control does nothing, or the text isn't pasted**: usually a missing permission. Check that your terminal is listed under Input Monitoring and Accessibility, then quit and reopen the terminal.
 - **Can't paste into an admin window**: Windows isolates elevated apps, so budazi has to run as administrator too.
 - **My clipboard got overwritten**: budazi restores your previous clipboard after pasting, but only text. Images are lost.
@@ -165,7 +165,8 @@ The prompts are written for Chinese speakers but handle English and mixed speech
 | `budazi/live.py` | Transcribes long dictation in chunks while you speak |
 | `budazi/asr.py` | SenseVoice speech recognition (sherpa-onnx) |
 | `budazi/polish.py` | Cleanup prompts for each level and LLM calls |
-| `budazi/overlay.py` | Status pill, Windows only (Win32 layered window that never takes focus) |
+| `budazi/overlay.py` | Status pill on Windows (Win32 layered window that never takes focus) |
+| `budazi/macoverlay.py` | Status pill on macOS (non-activating NSPanel that never takes focus) |
 | `budazi/system.py` | Picks the platform layer for the current OS |
 | `budazi/winput.py` | Windows: pasting, clipboard restore, foreground app, sounds, single instance |
 | `budazi/macinput.py` | macOS: the same (Cmd+V, AppKit, afplay, file lock) |

@@ -111,9 +111,12 @@ class App:
         self.live: LiveTranscriber | None = None
         self._worker_thread: threading.Thread | None = None
         self.overlay = None
-        if self.cfg.overlay and system.IS_WINDOWS:  # macOS: menu-bar icon color + sounds instead
+        if self.cfg.overlay:  # macOS also colors the menu-bar icon
             try:
-                from .overlay import Overlay
+                if system.IS_MAC:
+                    from .macoverlay import Overlay
+                else:
+                    from .overlay import Overlay
                 self.overlay = Overlay(lambda: self.rec.level)
             except Exception:  # noqa: BLE001
                 log.exception("overlay failed to start; continuing without it")
