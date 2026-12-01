@@ -34,7 +34,13 @@ class Recorder:
         self._last_cb = time.monotonic()
         self._closed = False
         self._stream = None
-        self._open()
+        self._missing_logged = False
+        try:
+            self._open()
+        except Exception as e:  # noqa: BLE001  no microphone right now: start anyway
+            log.warning("no microphone available at start-up (%s); waiting for one", e)
+            self._missing_logged = True
+            self.device_name = "(none)"
         threading.Thread(target=self._watchdog, daemon=True, name="mic-watchdog").start()
 
     # ---- stream management ----
@@ -63,7 +69,12 @@ class Recorder:
             pass
         self._open(refresh=True)
         self.reconnects += 1
-        log.warning("microphone stream had stopped; reopened on %s", self.device_name)
+        self._missing_logged = False
+        log.warning("microphone (re)connected: %s", self.device_name)
+
+    @property
+    def available(self) -> bool:
+        return self._stream is not None
 
     def _watchdog(self) -> None:
         while not self._closed:
@@ -74,7 +85,10 @@ class Recorder:
                 try:
                     self._reopen()
                 except Exception as e:  # noqa: BLE001  e.g. no microphone right now: retry
-                    log.warning("microphone not available (%s); retrying", e)
+                    self._stream = None
+                    if not self._missing_logged:  # log once, not every 2 s
+                        log.warning("microphone not available (%s); retrying", e)
+                        self._missing_logged = True
                     self._last_cb = time.monotonic()  # wait another STALL_S before retrying
 
     def healthy(self) -> bool:
@@ -112,6 +126,8 @@ class Recorder:
 
     def close(self) -> None:
         self._closed = True
+        if self._stream is None:
+            return
         try:
             self._stream.stop()
             self._stream.close()

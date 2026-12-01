@@ -372,6 +372,12 @@ class App:
                  len(audio) / self.cfg.sample_rate, float(abs(audio).max()) if len(audio) else 0)
         live, self.live = self.live, None
         audio_ms = len(audio) / self.cfg.sample_rate * 1000
+        if not self.cancelled and not self.rec.available:
+            live.cancel()
+            self._set_icon(IDLE)
+            log.warning("no microphone connected")
+            self._ui("flash", "没找到麦克风：插好后会自动连上", AMBER, 3.0)
+            return
         if not self.cancelled and held_ms > 1000 and audio_ms < held_ms * 0.5:
             # the microphone stream died during this take (the watchdog reopens it)
             live.cancel()
