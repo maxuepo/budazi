@@ -30,9 +30,8 @@ REAL = [(h["raw"], []) for h in hist if len(h["raw"]) >= 60][-4:]
 cfg, key = config.load()
 p = Polisher(key, cfg.polish_base_url, cfg.polish_model, timeout_s=30)
 p.warmup()
-VARIANTS = [("strong", cfg.long_model, "现在的重度（Kimi）"),
-            ("concise", cfg.polish_model, "精炼（DeepSeek）"),
-            ("concise", cfg.long_model, "精炼（Kimi）")]
+VARIANTS = [("strong", cfg.polish_model, "重度"),
+            ("concise", cfg.polish_model, "精炼")]
 stats = {v[2]: {"t": [], "ratio": [], "miss": 0} for v in VARIANTS}
 lines = []
 for title, cases in (("你的真实口述", REAL), ("固定样例（检查有没有丢信息）", FIXED)):

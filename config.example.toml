@@ -31,9 +31,9 @@ custom_prompt = ""
 polish_base_url = "https://api.fireworks.ai/inference/v1"
 api_key_env = "FIREWORKS_API_KEY"
 polish_model = "accounts/fireworks/models/deepseek-v4p1-flash-1017"   # 快，便宜
-long_model = "accounts/fireworks/routers/kimi-k3-fast"   # 长段口述用更聪明的模型（贵约 15 倍）
-long_min_chars = 60        # 识别结果达到这么多字就用 long_model；设成 99999 就等于不用
-long_model_levels = ["light", "strong"]
+long_model = ""            # 可选：长段口述换用另一个模型；留空 = 不用，所有档位都用 polish_model
+long_min_chars = 60        # 识别结果达到这么多字才用 long_model
+long_model_levels = []     # 哪些档位的长段交给 long_model，例如 ["light", "strong"]
 
 # ---- 方案 B：本地模型（Ollama），不需要 key，文字不出电脑 ----
 # 1. 安装 Ollama：https://ollama.com    2. 命令行运行：ollama pull qwen3:8b（或别的模型）
@@ -68,6 +68,5 @@ restore_clipboard = true
 "wechat" = "用户在微信聊天，语气口语、简洁，不要用列表。"
 "微信" = "用户在微信聊天，语气口语、简洁，不要用列表。"
 
-# 某些档位不管长短都用指定模型（梳理要补逻辑、调顺序，需要更聪明的模型）
+# 可选：某些档位不管长短都用指定模型，例如 restructure = "模型名"。留空 = 全部用 polish_model
 [level_models]
-restructure = "accounts/fireworks/routers/kimi-k3-fast"

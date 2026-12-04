@@ -42,7 +42,7 @@ cfg, key = config.load()
 voice = load_voice_samples(ROOT / "history.jsonl", 3)
 p = Polisher(key, cfg.polish_base_url, cfg.polish_model, timeout_s=30)
 p.warmup()
-VARIANTS = [("restructure", cfg.long_model, "梳理（Kimi）")]
+VARIANTS = [("restructure", cfg.polish_model, "梳理")]
 num = re.compile(r"\d+")
 stats = {v[2]: {"t": [], "miss": 0, "newnum": 0} for v in VARIANTS}
 lines = [f"\n> 文风样本（取自你的历史记录）：\n" + "\n".join(f"> - {s}" for s in voice) + "\n"]

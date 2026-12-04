@@ -32,11 +32,10 @@ class Config:
     translate_to: str = "english"     # 翻译 level: english/japanese/korean/french/german/spanish/chinese
     custom_prompt: str = ""           # 自定义 level: your own prompt ({{text}} = transcript); "" = built-in
     polish_model: str = "accounts/fireworks/models/deepseek-v4p1-flash-1017"
-    long_model: str = "accounts/fireworks/routers/kimi-k3-fast"  # smarter, ~0.7s
+    long_model: str = ""              # optional second model for long transcripts ("" = off)
     long_min_chars: int = 60          # transcripts this long go to long_model
-    long_model_levels: list[str] = field(default_factory=lambda: ["light", "strong"])
-    level_models: dict[str, str] = field(default_factory=lambda: {
-        "restructure": "accounts/fireworks/routers/kimi-k3-fast"})  # level -> model, any length
+    long_model_levels: list[str] = field(default_factory=list)
+    level_models: dict[str, str] = field(default_factory=dict)  # level -> model, any length
     polish_base_url: str = "https://api.fireworks.ai/inference/v1"  # any OpenAI-compatible API
     api_key_env: str = "FIREWORKS_API_KEY"   # env var holding the key (optional)
     backend: str = "cloud"                   # "cloud" or "local" (switchable from the tray menu)

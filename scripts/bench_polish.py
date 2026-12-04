@@ -22,7 +22,6 @@ MODELS = sys.argv[1:] or [
     "accounts/fireworks/models/minimax-m3p1-flash",
     "accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b",
     "accounts/fireworks/models/gpt-oss-120b",
-    "accounts/fireworks/routers/kimi-k3-fast",
 ]
 
 cfg, key = config.load()

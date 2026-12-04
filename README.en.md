@@ -68,7 +68,7 @@ Steps 1 to 4 are the same on Windows and macOS; after that they differ.
    **Option A: cloud (best quality, fastest)**
    - Sign up at [Fireworks](https://fireworks.ai) and create an API key. Any OpenAI-compatible API works.
    - Create `api_key.txt` in the project folder with the key on the first line, or set the environment variable `FIREWORKS_API_KEY`.
-   - Rough cost: about $0.0003 per short phrase and about $0.005 per long passage sent to Kimi. Heavy use comes to a few dollars a month.
+   - Rough cost: about $0.0003 per short phrase and about $0.001 per long passage. Heavy use comes to a dollar or two a month.
 
    **Option B: local (fully offline, free)**
    - Install [Ollama](https://ollama.com) and run `ollama pull qwen3:8b` (about 5 GB; needs a GPU, a decent CPU or an Apple Silicon Mac).
@@ -179,7 +179,7 @@ The prompts are written for Chinese speakers but handle English and mixed speech
 ## Credits
 
 - [SenseVoice](https://github.com/FunAudioLLM/SenseVoice) (FunAudioLLM) · [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (k2-fsa)
-- Default cloud models: DeepSeek and Kimi, via Fireworks
+- Default cloud model: DeepSeek, via Fireworks
 
 ## License
 

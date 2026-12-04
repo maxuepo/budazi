@@ -68,7 +68,7 @@
    **方案 A：云端（效果好、速度快）**
    - 在 [Fireworks](https://fireworks.ai) 注册并创建 API key（或任何兼容 OpenAI 接口的服务）
    - 在项目目录新建 `api_key.txt`，第一行写 key；或者设置环境变量 `FIREWORKS_API_KEY`
-   - 费用参考：短句约 $0.0003 / 次；长段用 Kimi 约 $0.005 / 次。重度使用每月几美元
+   - 费用参考：短句约 $0.0003 / 次，长段约 $0.001 / 次。重度使用每月一两美元
 
    **方案 B：本地（完全离线、免费）**
    - 安装 [Ollama](https://ollama.com)，运行 `ollama pull qwen3:8b`（约 5 GB，需要显卡、较好的 CPU，或 Apple Silicon 的 Mac）
@@ -177,7 +177,7 @@
 ## 致谢
 
 - [SenseVoice](https://github.com/FunAudioLLM/SenseVoice)（FunAudioLLM）· [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)（k2-fsa）
-- 默认云端模型：DeepSeek、Kimi（通过 Fireworks）
+- 默认云端模型：DeepSeek（通过 Fireworks）
 
 ## 许可证
 
