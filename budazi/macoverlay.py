@@ -62,8 +62,8 @@ class Overlay:
         threading.Thread(target=self._run, daemon=True, name="overlay").start()
 
     # ---- thread-safe API ----
-    def recording(self):
-        self.q.put(("recording", None))
+    def recording(self, label: str = "录音中"):
+        self.q.put(("recording", label))
 
     def processing(self, label: str = "整理中…"):
         self.q.put(("processing", label))
@@ -149,7 +149,7 @@ class Overlay:
         d = ImageDraw.Draw(img)
         tx, my = int(42 * s), h // 2
         if self.mode == "recording":
-            d.text((tx, my), "录音中", font=self.font, fill=FG, anchor="lm")
+            d.text((tx, my), self.label, font=self.font, fill=FG, anchor="lm")
             d.text((w - int(18 * s), my), f"{int(now - self.t0)}s", font=self.font,
                    fill=GREY, anchor="rm")
         elif self.mode == "processing":
@@ -176,7 +176,9 @@ class Overlay:
             if kind == "hide":
                 self._hide()
             elif kind == "recording":
-                self.mode, self.t0, self.levels = "recording", now, [0.0] * N_BARS
+                if self.mode != "recording":   # switching hold -> hands-free keeps the timer
+                    self.t0, self.levels = now, [0.0] * N_BARS
+                self.mode, self.label = "recording", arg
             elif kind == "processing":
                 self.mode, self.t0, self.label = "processing", now, arg
             elif kind == "flash":

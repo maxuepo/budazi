@@ -135,8 +135,28 @@ calls.clear()
 app._set_icon(A.REC)
 ok("menu-bar icon updated on main thread (AppHelper.callAfter)", calls and calls[0][0] == "callAfter")
 
-cfg, _ = A.config.load()
-ok("overlay disabled on macOS", not (cfg.overlay and system.IS_WINDOWS))
+# bottom pill (macoverlay): hold -> hands-free keeps the timer and shows the new label
+import time  # noqa: E402
+
+from PIL import ImageFont  # noqa: E402
+
+from budazi import macoverlay  # noqa: E402
+
+ov = macoverlay.Overlay(lambda: 0.2)
+ov.s = 2.0
+try:
+    ov.font = ImageFont.truetype("msyh.ttc", 30)   # simulated on Windows: any CJK font
+except OSError:
+    ov.font = macoverlay._font(30)
+ov.panel = object()                                   # pretend the run loop created it
+ov.recording()
+time.sleep(0.15)
+t0 = ov.t0
+ov.recording("免提中")
+time.sleep(0.15)
+ok("Mac pill switches to hands-free label", ov.mode == "recording" and ov.label == "免提中")
+ok("Mac pill keeps the timer when switching to hands-free", ov.t0 == t0)
+ok("Mac pill draws a frame", ov._frame().size == (520, 92))
 try:
     lockfile.unlink()
 except OSError:
