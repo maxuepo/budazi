@@ -38,7 +38,8 @@ IDLE, REC, BUSY = _icon("#9aa4b2"), _icon("#e5484d"), _icon("#f5a524")
 
 
 _FILLERS = {"", "yeah", "oh", "uh", "um", "hmm", "the", "a", "i",
-            "嗯", "啊", "呃", "哦", "唉", "诶", "嗯嗯", "啊啊"}
+            "嗯", "啊", "呃", "哦", "唉", "诶", "嗯嗯", "啊啊",
+            "그", "음", "네", "ん", "うん"}  # SenseVoice also hears silence as Korean/Japanese
 
 
 def _is_noise(raw: str) -> bool:
@@ -105,13 +106,6 @@ class App:
         self.hotkey_label = {"ctrl": f"{ctrl}（左右都行）", "ctrl_r": f"右 {ctrl}",
                              "alt_r": "右 Option" if system.IS_MAC else "右 Alt"}.get(
             self.cfg.hotkey, self.cfg.hotkey)
-        self.double_tap = self.cfg.trigger == "double_tap"
-        self.usage_hint = (f"按两下 {self.hotkey_label}，第二下按住说话，说完松开"
-                           if self.double_tap else f"按住 {self.hotkey_label} 说话，说完松开")
-        self._hotkey_down = False  # double_tap: the hotkey is currently held
-        self._tap_clean = False    # double_tap: no other key or click since it went down
-        self._tap_down = 0.0       # double_tap: when it went down
-        self._last_tap = 0.0       # double_tap: release time of the previous clean tap
         self.recording = False
         self.cancelled = False
         self.active_key = None
@@ -130,10 +124,18 @@ class App:
         self._ignore_keys_until = 0.0
         self._take = 0          # counts Ctrl holds, so a late timer can't touch a newer one
         self._ui_shown = False
+        self.handsfree = False
+        self._stop_on_release = False
+        self._first_down: float | None = None   # first Ctrl of a possible double tap
+        self._first_dirty = False               # ...turned out to be part of a shortcut
+        self._double_tap_until = 0.0            # a Ctrl press before this starts recording
         self.t_start = 0.0
         self.last_text = ""
         self.jobs: queue.Queue = queue.Queue()
-        self.tray = pystray.Icon("budazi", IDLE, f"不打字：{self.usage_hint}",
+        key = self.hotkey_label.split("（")[0]
+        self.how_to = (f"按住 {self.hotkey_label} 说话，说完松开" if self.cfg.activation == "hold"
+                       else f"连按两下 {key}：第二下按住说话松开结束；或按两下后免提说话，再按一下 {key} 结束")
+        self.tray = pystray.Icon("budazi", IDLE, f"不打字：{self.how_to}"[:120],
                                  self._menu())
 
     # ---------- tray ----------
@@ -177,7 +179,7 @@ class App:
     def _on_tray_ready(self, icon):
         icon.visible = True
         try:
-            icon.notify(f"已启动。{self.usage_hint}。"
+            icon.notify(f"已启动。{self.how_to}。"
                         + self.startup_note, "不打字")
         except Exception:  # noqa: BLE001
             pass
@@ -265,7 +267,7 @@ class App:
                 self._set_icon(IDLE)
 
     def _show_recording_ui(self, take: int) -> None:
-        """Runs ui_delay_ms after Ctrl goes down, only if it's still a plain Ctrl hold."""
+        """Show 'recording' (hold mode: after ui_delay_ms, only if still a plain Ctrl hold)."""
         if self.recording and not self.cancelled and take == self._take:
             self._ui_shown = True
             self._ui("recording")
@@ -274,93 +276,144 @@ class App:
                 _beep("start")
 
     # ---------- hotkey (must return fast: it runs inside the OS keyboard hook) ----------
-    def _on_press(self, key):
-        if time.perf_counter() < self._ignore_keys_until:
-            return  # synthetic Ctrl+V from our own paste
-        if self.double_tap:
-            self._on_press_toggle(key)
-            return
-        if key in self.hotkeys:
-            if not self.recording:  # ignore auto-repeat while held
-                self._start_take(key)
-        elif self.recording:
-            # another key while holding -> user is typing a shortcut (Ctrl+C...), not dictating
-            self._cancel(f"{key} pressed while holding hotkey")
+    #
+    # activation = "double_tap" (default): a quick Ctrl tap, then Ctrl again within
+    #   double_tap_gap_ms starts recording on that second press.
+    #     - keep holding the second press: talk, release to finish (like hold-to-talk)
+    #     - tap the second press too: hands-free; talk freely, tap Ctrl once more to finish,
+    #       Esc to cancel
+    #   A single Ctrl, a long Ctrl hold and every Ctrl+key shortcut never record.
+    # activation = "hold": the old behaviour, recording starts as soon as Ctrl goes down.
 
-    def _start_take(self, key) -> None:
+    def _start_take(self, key, show_ui_now: bool) -> None:
         self.recording, self.cancelled, self.active_key = True, False, key
+        self.handsfree, self._stop_on_release = False, False
         self.t_start = time.perf_counter()
-        # audio starts right away (nothing is lost), but the indicator only shows
-        # after ui_delay_ms, so quick Ctrl+C / Ctrl+V don't flash it
-        self.rec.start()
+        self.rec.start()          # the pre-roll keeps the ~300 ms before this moment
         self.live = LiveTranscriber(self.asr, self.rec, self.cfg.sample_rate, _is_noise)
         self._take += 1
         self._ui_shown = False
-        t = threading.Timer(self.cfg.ui_delay_ms / 1000, self._show_recording_ui,
-                            args=(self._take,))
+        if show_ui_now:
+            self._show_recording_ui(self._take)
+        else:  # hold mode: wait a moment so quick Ctrl+C / Ctrl+V don't flash the indicator
+            t = threading.Timer(self.cfg.ui_delay_ms / 1000, self._show_recording_ui,
+                                args=(self._take,))
+            t.daemon = True
+            t.start()
+
+    def _enter_handsfree(self) -> None:
+        self.handsfree = True
+        take = self._take
+        log.info("hands-free recording (tap Ctrl to finish, Esc to cancel)")
+        self._ui("recording", "免提中")
+        t = threading.Timer(self.cfg.handsfree_max_s, self._handsfree_timeout, args=(take,))
         t.daemon = True
         t.start()
 
+    def _handsfree_timeout(self, take: int) -> None:
+        if self.recording and self.handsfree and take == self._take:
+            log.info("hands-free recording reached %ss; finishing", self.cfg.handsfree_max_s)
+            self._end_take()
+
+    def _on_press(self, key):
+        if time.perf_counter() < self._ignore_keys_until:
+            return  # synthetic Ctrl+V from our own paste
+        now = time.perf_counter()
+        if key in self.hotkeys:
+            if self.recording:
+                if self.handsfree:
+                    self._stop_on_release = True   # finish when this Ctrl tap is released
+                return                             # (otherwise: key auto-repeat while held)
+            if self.cfg.activation == "hold":
+                self._start_take(key, show_ui_now=False)
+            elif now <= self._double_tap_until:   # second Ctrl of a double tap
+                self._double_tap_until = 0.0
+                self._start_take(key, show_ui_now=True)
+            elif self._first_down is None:          # maybe the first Ctrl of a double tap
+                self._first_down, self._first_dirty = now, False
+            return
+        # any other key
+        self._double_tap_until = 0.0
+        if self._first_down is not None:
+            self._first_dirty = True                # Ctrl was part of a shortcut
+        if not self.recording:
+            return
+        if self.handsfree:
+            if key == keyboard.Key.esc:
+                self._cancel("Esc pressed in hands-free mode")
+                self._end_take()
+            elif self._stop_on_release:
+                self._stop_on_release = False       # it's Ctrl+something, not the stop tap
+        else:
+            # another key while holding -> user is typing a shortcut (Ctrl+C...), not dictating
+            self._cancel(f"{key} pressed while holding hotkey")
+
     def _on_click(self, x, y, button, pressed):
         if pressed:
-            if self.double_tap:
-                self._tap_clean, self._last_tap = False, 0.0  # Ctrl+click is not a tap
-            self._cancel("mouse click while holding hotkey")
+            self._double_tap_until = 0.0
+            if not self.handsfree:
+                self._cancel("mouse click while holding hotkey")
 
     def _on_scroll(self, x, y, dx, dy):
-        if self.double_tap:
-            self._tap_clean, self._last_tap = False, 0.0
-        self._cancel("mouse scroll while holding hotkey")
+        if not self.handsfree:
+            self._cancel("mouse scroll while holding hotkey")
 
     def _on_release(self, key):
         if time.perf_counter() < self._ignore_keys_until:
             return
-        if self.double_tap:
-            self._on_release_toggle(key)
+        if key not in self.hotkeys:
             return
-        if not self.recording or key != self.active_key:
-            return
-        self._finish()
-
-    # double_tap: tap the hotkey, then press it again and hold to talk; release to stop.
-    # The first tap must be clean (short, nothing else pressed or clicked), so Ctrl+C and
-    # Ctrl-drag in other apps never start a take. While holding, it behaves like hold mode.
-    def _on_press_toggle(self, key):
-        if key in self.hotkeys:
-            if self._hotkey_down:
-                return  # auto-repeat while held
-            self._hotkey_down = True
-            now = time.perf_counter()
-            if not self.recording and (now - self._last_tap) * 1000 <= self.cfg.double_tap_ms:
-                self._last_tap, self._tap_clean = 0.0, False
-                self._start_take(key)
-            else:
-                self._tap_clean, self._tap_down = True, now
-            return
-        self._tap_clean, self._last_tap = False, 0.0  # a shortcut, or typing in between
-        if self.recording:
-            self._cancel(f"{key} pressed while holding hotkey")
-
-    def _on_release_toggle(self, key):
-        if key not in self.hotkeys or not self._hotkey_down:
-            return
-        self._hotkey_down = False
         now = time.perf_counter()
-        if self.recording:
-            self._finish()
-        elif self._tap_clean and (now - self._tap_down) * 1000 <= self.cfg.tap_max_ms:
-            self._last_tap = now
-        else:
-            self._last_tap = 0.0  # a hold or a shortcut, not a tap
+        if not self.recording:
+            if self._first_down is not None:
+                tap = not self._first_dirty and (now - self._first_down) * 1000 <= self.cfg.tap_max_ms
+                self._first_down = None
+                if tap:
+                    self._double_tap_until = now + self.cfg.double_tap_gap_ms / 1000
+            return
+        if self.handsfree:
+            if self._stop_on_release:
+                self._end_take()
+            return
+        if (self.cfg.activation != "hold" and not self.cancelled
+                and (now - self.t_start) * 1000 <= self.cfg.tap_max_ms):
+            self._enter_handsfree()                 # second Ctrl was a tap too
+            return
+        self._end_take()
 
-    def _finish(self) -> None:
-        """End the take: hand the audio to the worker, or drop it if it was cancelled."""
+    def _end_take(self) -> None:
+        if not self.recording:
+            return
         self.recording = False
+        self.handsfree = False
         audio = self.rec.stop()
         held_ms = (time.perf_counter() - self.t_start) * 1000
-        log.info("recording stopped after %.0fms, audio %.1fs, peak %.3f", held_ms,
+        log.info("hotkey released after %.0fms, audio %.1fs, peak %.3f", held_ms,
                  len(audio) / self.cfg.sample_rate, float(abs(audio).max()) if len(audio) else 0)
         live, self.live = self.live, None
+        audio_ms = len(audio) / self.cfg.sample_rate * 1000
+        if not self.cancelled and not self.rec.available:
+            live.cancel()
+            self._set_icon(IDLE)
+            log.warning("no microphone connected")
+            self._ui("flash", "没找到麦克风：插好后会自动连上", AMBER, 3.0)
+            return
+        if not self.cancelled and held_ms > 1000 and audio_ms < held_ms * 0.5:
+            # the microphone stream died during this take (the watchdog reopens it)
+            live.cancel()
+            self._set_icon(IDLE)
+            log.warning("got %.0fms of audio for a %.0fms hold: microphone dropped", audio_ms, held_ms)
+            self._ui("flash", "麦克风刚断开，已重连，请再说一次", AMBER, 2.5)
+            return
+        peak = float(abs(audio).max()) if len(audio) else 0.0
+        if not self.cancelled and held_ms >= self.cfg.min_hold_ms and peak < 0.001:
+            # digital silence: real rooms always have some noise (peak > 0.002). The mic is
+            # muted (hardware mute button, Windows input volume 0) or another device is used.
+            live.cancel()
+            self._set_icon(IDLE)
+            log.warning("microphone %s delivered pure silence (peak %.5f)", self.rec.device_name, peak)
+            self._ui("flash", "麦克风没声音：检查静音键 / 输入音量", AMBER, 3.0)
+            return
         if self.cancelled or held_ms < self.cfg.min_hold_ms:
             live.cancel()
             self._set_icon(IDLE)
@@ -505,7 +558,7 @@ class App:
         listener.start()
         from pynput import mouse
         mouse.Listener(on_click=self._on_click, on_scroll=self._on_scroll, daemon=True).start()
-        log.info("ready: %s (%s)", self.cfg.trigger, self.cfg.hotkey)
+        log.info("ready: hold %s and speak (microphone: %s)", self.cfg.hotkey, self.rec.device_name)
         self.tray.run(setup=self._on_tray_ready)
         listener.stop()
         self.rec.close()

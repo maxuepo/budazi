@@ -1,8 +1,8 @@
 # budazi (不打字)
 
-**Hold-to-talk voice typing for Windows and macOS (a personal tool)** ｜ [中文](README.md) · English
+**Double-tap-to-talk voice typing for Windows and macOS (a personal tool)** ｜ [中文](README.md) · English
 
-*budazi* is Chinese for "no typing". In any text box, **hold Ctrl (Control on a Mac), speak, and let go**: cleaned-up text appears at your cursor. It is built for dictating long prompts to ChatGPT, Claude and other AI agents, and works for everyday typing too.
+*budazi* is Chinese for "no typing". In any text box, **double-tap Ctrl (Control on a Mac), keep the second press held while you speak, and let go**: cleaned-up text appears at your cursor. Shortcuts like Ctrl+C and Ctrl+V are never affected. It is built for dictating long prompts to ChatGPT, Claude and other AI agents, and works for everyday typing too.
 
 - 🎙 **Local speech recognition**: SenseVoice-Small runs on the CPU (no GPU needed) and handles Chinese, English and mixed speech, plus Japanese, Korean and Cantonese
 - ✍️ **AI cleanup**: removes filler words ("um", "uh", "嗯", "那个"), applies self-corrections ("no wait, make it…"), merges repetition and fixes word order. Four levels to choose from
@@ -29,7 +29,7 @@ I built this for my own use and am sharing it for anyone who wants to study it o
 - **The only thing that leaves your computer**: when cleanup uses the cloud model, the **transcribed text** is sent to **the LLM provider you configured yourself** (Fireworks by default) and is handled under that provider's privacy policy.
 - **Fully offline**: switch to "用本地模型" (local model, Ollama, see "Option B" below) in the tray menu, or turn off "AI 润色" (AI cleanup). In local mode budazi never falls back to the cloud: if the model fails, you get the raw transcript.
 - **Local records**: `history.jsonl` keeps each raw transcript and its cleaned-up version so you can look back. Recordings are not saved by default (`keep_recordings = 0`). These files stay on your computer and are listed in `.gitignore`, so they are never committed.
-- **Permissions**: hold-to-talk and auto-paste need a global keyboard hook and clipboard access (on a Mac you grant these yourself, see below), which a few antivirus programs may flag. All the code is public, so you can check it yourself.
+- **Permissions**: talk-on-hotkey and auto-paste need a global keyboard hook and clipboard access (on a Mac you grant these yourself, see below), which a few antivirus programs may flag. All the code is public, so you can check it yourself.
 
 ---
 
@@ -101,7 +101,7 @@ Steps 1 to 4 are the same on Windows and macOS; after that they differ.
 
 6. **Grant permissions**: open System Settings → Privacy & Security and enable these three for the **terminal app** you run it from (Terminal or iTerm). Then **quit the terminal, reopen it** and start budazi again.
    - **Microphone**: to record
-   - **Input Monitoring**: to notice you holding Control
+   - **Input Monitoring**: to notice you pressing Control
    - **Accessibility**: to press Cmd+V for you
 
 7. **After that**: double-click `start_mac.command` in Finder. If macOS says it can't open it, run `chmod +x start_mac.command` once in a terminal. A microphone icon appears on the right of the menu bar.
@@ -116,7 +116,7 @@ Steps 1 to 4 are the same on Windows and macOS; after that they differ.
    When started this way, macOS attributes the permissions to `.venv/bin/python`, so add that file under Input Monitoring and Accessibility too (click +, then press `Cmd+Shift+G` to type the path).
 
 **How the Mac version differs**
-- You still hold **Control** to talk. Macs copy and paste with Cmd, so Control rarely clashes. To use Right Option instead, set `hotkey = "alt_r"` in `config.toml`.
+- You double-tap **Control** to talk, the same as Ctrl on Windows. Macs copy and paste with Cmd, so Control rarely clashes. To use Right Option instead, set `hotkey = "alt_r"` in `config.toml`.
 - The same pill appears at the bottom of the screen (a red microphone and level meter while recording). The **menu bar icon also turns red** while recording and amber while processing, with a short sound (Tink / Pop).
 - Per-app styles use the app name in lower case, such as `code`, `terminal`, `iterm2` or `wechat`. The example config already includes these.
 
@@ -126,10 +126,11 @@ Steps 1 to 4 are the same on Windows and macOS; after that they differ.
 
 | Action | Result |
 |---|---|
-| Hold Ctrl (Mac: Control), speak, release | The text is pasted at your cursor |
+| Double-tap Ctrl (Mac: Control), hold the second press, speak, release | The text is pasted at your cursor |
+| Double-tap Ctrl and let go both times | **Hands-free**: talk with your hands off the keyboard, tap Ctrl once more to finish, Esc to cancel (5 minutes max) |
 | While holding, press another key, click or scroll | Treated as a shortcut; the recording is cancelled |
-| Tap Ctrl, or a quick Ctrl+C | Nothing happens |
-| Double-tap mode (`trigger = "double_tap"` in `config.toml`): tap Ctrl, then press it again and hold while you speak, release | The text is pasted at your cursor. Holding Ctrl on its own, Ctrl+C and Ctrl-drag never trigger it |
+| A single Ctrl tap, holding Ctrl, or any Ctrl+key shortcut | Nothing happens |
+| Prefer the old "hold Ctrl to record" | Set `activation = "hold"` in `config.toml` |
 | Right-click the tray icon (Mac: click the menu bar icon) | Toggle AI cleanup, switch level, **switch between cloud and local model**, re-paste the last result, open history, quit |
 
 **Four cleanup levels**
@@ -153,8 +154,8 @@ The prompts are written for Chinese speakers but handle English and mixed speech
 
 ## FAQ
 
-- **Nothing happens when I hold Ctrl**: check for the "录音中" (recording) pill at the bottom of the screen (on a Mac, also whether the menu bar icon turns red). If not, look at `budazi.log` in the project folder.
-- **On a Mac, holding Control does nothing, or the text isn't pasted**: usually a missing permission. Check that your terminal is listed under Input Monitoring and Accessibility, then quit and reopen the terminal.
+- **Nothing happens when I double-tap Ctrl**: check for the "录音中" (recording) pill at the bottom of the screen (on a Mac, also whether the menu bar icon turns red). If not, look at `budazi.log` in the project folder.
+- **On a Mac, double-tapping Control does nothing, or the text isn't pasted**: usually a missing permission. Check that your terminal is listed under Input Monitoring and Accessibility, then quit and reopen the terminal.
 - **Can't paste into an admin window**: Windows isolates elevated apps, so budazi has to run as administrator too.
 - **My clipboard got overwritten**: budazi restores your previous clipboard after pasting, but only text. Images are lost.
 - **Poor recognition**: add the misheard words to `dictionary.txt`. Or set `keep_recordings = 20` in `config.toml` to save recordings and investigate with `scripts/compare_live.py`.

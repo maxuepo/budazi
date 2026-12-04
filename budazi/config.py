@@ -18,11 +18,12 @@ ROOT = Path(__file__).resolve().parent.parent
 @dataclass
 class Config:
     hotkey: str = "ctrl_r"            # pynput key name held to talk
-    trigger: str = "hold"             # hold: hold to talk; double_tap: tap, then press again and hold
-    double_tap_ms: int = 400          # double_tap: max gap between the tap and the second press
-    tap_max_ms: int = 300             # double_tap: a first press longer than this is not a tap
     min_hold_ms: int = 300            # shorter presses are ignored
-    ui_delay_ms: int = 200            # show indicator/beep only after Ctrl is held this long
+    ui_delay_ms: int = 200            # hold mode: show indicator/beep after Ctrl is held this long
+    activation: str = "double_tap"    # "double_tap" (Ctrl, Ctrl) or "hold" (Ctrl down = record)
+    tap_max_ms: int = 300             # a press shorter than this counts as a tap
+    double_tap_gap_ms: int = 400      # max pause between the two taps
+    handsfree_max_s: int = 300        # hands-free recording stops by itself after this
     sample_rate: int = 16000
     language: str = "auto"            # SenseVoice: auto / zh / en / ja / ko / yue
     asr_threads: int = 4
