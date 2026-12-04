@@ -16,7 +16,7 @@ from . import config, system
 from .asr import SenseVoice
 from .audio import Recorder
 from .live import LiveTranscriber
-from .polish import Polisher
+from .polish import TARGET_LANGUAGES, VOICE_LEVELS, Polisher
 from .system import foreground_exe, paste_text
 
 log = logging.getLogger("budazi")
@@ -105,6 +105,13 @@ class App:
         self.hotkey_label = {"ctrl": f"{ctrl}（左右都行）", "ctrl_r": f"右 {ctrl}",
                              "alt_r": "右 Option" if system.IS_MAC else "右 Alt"}.get(
             self.cfg.hotkey, self.cfg.hotkey)
+        self.double_tap = self.cfg.trigger == "double_tap"
+        self.usage_hint = (f"按两下 {self.hotkey_label}，第二下按住说话，说完松开"
+                           if self.double_tap else f"按住 {self.hotkey_label} 说话，说完松开")
+        self._hotkey_down = False  # double_tap: the hotkey is currently held
+        self._tap_clean = False    # double_tap: no other key or click since it went down
+        self._tap_down = 0.0       # double_tap: when it went down
+        self._last_tap = 0.0       # double_tap: release time of the previous clean tap
         self.recording = False
         self.cancelled = False
         self.active_key = None
@@ -126,7 +133,7 @@ class App:
         self.t_start = 0.0
         self.last_text = ""
         self.jobs: queue.Queue = queue.Queue()
-        self.tray = pystray.Icon("budazi", IDLE, f"不打字：按住 {self.hotkey_label} 说话",
+        self.tray = pystray.Icon("budazi", IDLE, f"不打字：{self.usage_hint}",
                                  self._menu())
 
     # ---------- tray ----------
@@ -142,6 +149,17 @@ class App:
             pystray.MenuItem("  梳理（补上跳掉的逻辑、调顺序，保留你的文风）",
                              lambda: self._set_level("restructure"),
                              checked=lambda _: self.cfg.polish_level == "restructure", radio=True),
+            pystray.MenuItem(lambda _: f"  翻译（先梳理，再写成地道的{self._target_label()}）",
+                             lambda: self._set_level("translate"),
+                             checked=lambda _: self.cfg.polish_level == "translate", radio=True),
+            pystray.MenuItem("  自定义（用你自己的提示词，在 config.toml 的 custom_prompt 里改）",
+                             lambda: self._set_level("custom"),
+                             checked=lambda _: self.cfg.polish_level == "custom", radio=True),
+            pystray.MenuItem("  翻译成", pystray.Menu(*[
+                pystray.MenuItem(label, (lambda k: lambda: self._set_target(k))(key),
+                                 checked=(lambda k: lambda _: self.cfg.translate_to == k)(key),
+                                 radio=True)
+                for key, (label, _) in TARGET_LANGUAGES.items()])),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("用云端模型", lambda: self._set_backend("cloud"),
                              checked=lambda _: self.cfg.backend == "cloud", radio=True),
@@ -159,7 +177,7 @@ class App:
     def _on_tray_ready(self, icon):
         icon.visible = True
         try:
-            icon.notify(f"已启动。按住 {self.hotkey_label} 说话，说完松开。"
+            icon.notify(f"已启动。{self.usage_hint}。"
                         + self.startup_note, "不打字")
         except Exception:  # noqa: BLE001
             pass
@@ -169,6 +187,15 @@ class App:
     def _set_level(self, level: str):
         self.cfg.polish_level = level
         log.info("polish level -> %s", level)
+
+    def _target_label(self) -> str:
+        return TARGET_LANGUAGES.get(self.cfg.translate_to, TARGET_LANGUAGES["english"])[0]
+
+    def _set_target(self, target: str):
+        """Picking a language also switches to the 翻译 level: that's why you picked one."""
+        self.cfg.translate_to = target
+        self.cfg.polish_level = "translate"
+        log.info("translate to -> %s", target)
 
     def _toggle_polish(self):
         self.cfg.polish = not self.cfg.polish
@@ -250,40 +277,88 @@ class App:
     def _on_press(self, key):
         if time.perf_counter() < self._ignore_keys_until:
             return  # synthetic Ctrl+V from our own paste
+        if self.double_tap:
+            self._on_press_toggle(key)
+            return
         if key in self.hotkeys:
             if not self.recording:  # ignore auto-repeat while held
-                self.recording, self.cancelled, self.active_key = True, False, key
-                self.t_start = time.perf_counter()
-                # audio starts right away (nothing is lost), but the indicator only shows
-                # after ui_delay_ms, so quick Ctrl+C / Ctrl+V don't flash it
-                self.rec.start()
-                self.live = LiveTranscriber(self.asr, self.rec, self.cfg.sample_rate, _is_noise)
-                self._take += 1
-                self._ui_shown = False
-                t = threading.Timer(self.cfg.ui_delay_ms / 1000, self._show_recording_ui,
-                                    args=(self._take,))
-                t.daemon = True
-                t.start()
+                self._start_take(key)
         elif self.recording:
             # another key while holding -> user is typing a shortcut (Ctrl+C...), not dictating
             self._cancel(f"{key} pressed while holding hotkey")
 
+    def _start_take(self, key) -> None:
+        self.recording, self.cancelled, self.active_key = True, False, key
+        self.t_start = time.perf_counter()
+        # audio starts right away (nothing is lost), but the indicator only shows
+        # after ui_delay_ms, so quick Ctrl+C / Ctrl+V don't flash it
+        self.rec.start()
+        self.live = LiveTranscriber(self.asr, self.rec, self.cfg.sample_rate, _is_noise)
+        self._take += 1
+        self._ui_shown = False
+        t = threading.Timer(self.cfg.ui_delay_ms / 1000, self._show_recording_ui,
+                            args=(self._take,))
+        t.daemon = True
+        t.start()
+
     def _on_click(self, x, y, button, pressed):
         if pressed:
+            if self.double_tap:
+                self._tap_clean, self._last_tap = False, 0.0  # Ctrl+click is not a tap
             self._cancel("mouse click while holding hotkey")
 
     def _on_scroll(self, x, y, dx, dy):
+        if self.double_tap:
+            self._tap_clean, self._last_tap = False, 0.0
         self._cancel("mouse scroll while holding hotkey")
 
     def _on_release(self, key):
         if time.perf_counter() < self._ignore_keys_until:
             return
+        if self.double_tap:
+            self._on_release_toggle(key)
+            return
         if not self.recording or key != self.active_key:
             return
+        self._finish()
+
+    # double_tap: tap the hotkey, then press it again and hold to talk; release to stop.
+    # The first tap must be clean (short, nothing else pressed or clicked), so Ctrl+C and
+    # Ctrl-drag in other apps never start a take. While holding, it behaves like hold mode.
+    def _on_press_toggle(self, key):
+        if key in self.hotkeys:
+            if self._hotkey_down:
+                return  # auto-repeat while held
+            self._hotkey_down = True
+            now = time.perf_counter()
+            if not self.recording and (now - self._last_tap) * 1000 <= self.cfg.double_tap_ms:
+                self._last_tap, self._tap_clean = 0.0, False
+                self._start_take(key)
+            else:
+                self._tap_clean, self._tap_down = True, now
+            return
+        self._tap_clean, self._last_tap = False, 0.0  # a shortcut, or typing in between
+        if self.recording:
+            self._cancel(f"{key} pressed while holding hotkey")
+
+    def _on_release_toggle(self, key):
+        if key not in self.hotkeys or not self._hotkey_down:
+            return
+        self._hotkey_down = False
+        now = time.perf_counter()
+        if self.recording:
+            self._finish()
+        elif self._tap_clean and (now - self._tap_down) * 1000 <= self.cfg.tap_max_ms:
+            self._last_tap = now
+        else:
+            self._last_tap = 0.0  # a hold or a shortcut, not a tap
+
+    def _finish(self) -> None:
+        """End the take: hand the audio to the worker, or drop it if it was cancelled."""
         self.recording = False
         audio = self.rec.stop()
         held_ms = (time.perf_counter() - self.t_start) * 1000
-        log.info("hotkey released after %.0fms, audio %.1fs, peak %.3f", held_ms,
+        log.info("recording stopped after %.0fms, audio %.1fs, peak %.3f", held_ms,
                  len(audio) / self.cfg.sample_rate, float(abs(audio).max()) if len(audio) else 0)
         live, self.live = self.live, None
         if self.cancelled or held_ms < self.cfg.min_hold_ms:
@@ -366,15 +441,18 @@ class App:
             self._ui("flash", "没听到说话", GREY, 1.2)
             return
         level_name = {"light": "轻度", "strong": "重度", "concise": "精炼",
-                      "restructure": "梳理"}.get(self.cfg.polish_level, "")
+                      "restructure": "梳理", "custom": "自定义",
+                      "translate": f"译{self._target_label()}"}.get(self.cfg.polish_level, "")
         use_local = self.cfg.backend == "local"
         polisher = self.local_polisher if use_local else self.polisher
         if self.cfg.polish and polisher:
             self._ui("processing", f"整理中（{level_name}{'·本地' if use_local else ''}）")
         text, t_llm, err, model_used = raw, 0.0, None, None
-        if self.cfg.polish and polisher and len(raw) >= self.cfg.skip_polish_under_chars:
+        level = self.cfg.polish_level
+        # 翻译 always goes to the LLM: a short phrase still has to come out in the target language
+        if self.cfg.polish and polisher and (len(raw) >= self.cfg.skip_polish_under_chars
+                                             or level == "translate"):
             style = self.cfg.app_styles.get(exe)
-            level = self.cfg.polish_level
             if use_local:
                 # one local model for everything; no cloud fallback (text must stay on this computer)
                 models = [self.cfg.local_model]
@@ -385,11 +463,13 @@ class App:
                 elif (len(raw) >= self.cfg.long_min_chars and self.cfg.long_model
                         and level in self.cfg.long_model_levels):
                     models.insert(0, self.cfg.long_model)  # fall back to the fast model
-            voice = load_voice_samples(HISTORY, 3) if level == "restructure" else None
+            voice = load_voice_samples(HISTORY, 3) if level in VOICE_LEVELS else None
             for m in models:
                 try:
                     text, t_llm = polisher.polish(raw, self.cfg.dictionary, style,
-                                                  model=m, level=level, voice_samples=voice)
+                                                  model=m, level=level, voice_samples=voice,
+                                                  target=self.cfg.translate_to,
+                                                  custom_prompt=self.cfg.custom_prompt)
                     text, err, model_used = text or raw, None, m
                     break
                 except Exception as e:  # noqa: BLE001  never lose what the user said
@@ -425,7 +505,7 @@ class App:
         listener.start()
         from pynput import mouse
         mouse.Listener(on_click=self._on_click, on_scroll=self._on_scroll, daemon=True).start()
-        log.info("ready: hold %s and speak", self.cfg.hotkey)
+        log.info("ready: %s (%s)", self.cfg.trigger, self.cfg.hotkey)
         self.tray.run(setup=self._on_tray_ready)
         listener.stop()
         self.rec.close()

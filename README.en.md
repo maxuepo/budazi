@@ -129,6 +129,7 @@ Steps 1 to 4 are the same on Windows and macOS; after that they differ.
 | Hold Ctrl (Mac: Control), speak, release | The text is pasted at your cursor |
 | While holding, press another key, click or scroll | Treated as a shortcut; the recording is cancelled |
 | Tap Ctrl, or a quick Ctrl+C | Nothing happens |
+| Double-tap mode (`trigger = "double_tap"` in `config.toml`): tap Ctrl, then press it again and hold while you speak, release | The text is pasted at your cursor. Holding Ctrl on its own, Ctrl+C and Ctrl-drag never trigger it |
 | Right-click the tray icon (Mac: click the menu bar icon) | Toggle AI cleanup, switch level, **switch between cloud and local model**, re-paste the last result, open history, quit |
 
 **Four cleanup levels**
@@ -139,6 +140,8 @@ Steps 1 to 4 are the same on Windows and macOS; after that they differ.
 | Strong (重度, default) | Also merges repetition and fixes word order | Everyday use |
 | Concise (精炼) | Cuts the preamble and leads with the point, about half the original length | Instructions to AI |
 | Restructure (梳理) | Fills in skipped reasoning and reorders, while keeping your voice | When your thoughts jump around |
+| Translate (翻译) | Restructures like 梳理, then writes it as natural English (switch to Japanese, Korean, French, German, Spanish or Chinese under 翻译成 in the tray menu) | Speaking Chinese, sending English messages or email |
+| Custom (自定义) | Uses your own prompt (`custom_prompt` in `config.toml`; `{{text}}` is replaced with the transcript); empty uses the built-in polishing template | When you have your own house style |
 
 The prompts are written for Chinese speakers but handle English and mixed speech too. English input stays in English and is never translated.
 

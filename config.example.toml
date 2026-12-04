@@ -2,6 +2,9 @@
 # 没有 config.toml 时程序就用这个文件。改完重启程序生效。
 
 hotkey = "ctrl"            # 按住说话的键：ctrl（左右都行）/ ctrl_r（只认右 Ctrl）/ alt_r（右 Alt / 右 Option）/ f13 ...
+trigger = "hold"           # 怎么开始录音：hold 按住说话、松开结束 / double_tap 按两下，第二下按住说话、松开结束
+double_tap_ms = 400        # double_tap：第一下松开到第二下按下最多隔这么久（毫秒）
+tap_max_ms = 300           # double_tap：第一下按住超过这么久就不算"点"（Ctrl+C、按住拖动不会误触发）
 min_hold_ms = 300          # 按得比这短就当误触
 ui_delay_ms = 200          # 按住超过这么久才显示"录音中"（Ctrl+C 这类快捷键不会闪提示）；录音从按下就开始，不丢字
 language = "auto"          # 语音识别语言：auto / zh / en / ja / ko / yue
@@ -11,13 +14,22 @@ asr_threads = 4            # 语音识别用的 CPU 线程数，一般设成 CPU
 # 识别出来的文字会发给下面配置的大模型去整理（去口头禅、改口误、理顺逻辑）。
 # polish = false 时完全离线，只输出识别原文。
 polish = true
-polish_level = "strong"    # light 轻度 / strong 重度 / concise 精炼 / restructure 梳理（托盘菜单可切换）
+polish_level = "strong"    # light 轻度 / strong 重度 / concise 精炼 / restructure 梳理 / translate 翻译 / custom 自定义（托盘菜单可切换）
+translate_to = "english"   # 翻译档写成哪种语言：english / japanese / korean / french / german / spanish / chinese（托盘菜单「翻译成」可切换）
+# 自定义档用的提示词：写上 {{text}} 的地方会换成识别出的文字，整段作为请求发给模型；
+# 没写 {{text}} 就把它当作系统提示词，识别出的文字另外附上。留空用内置模板（润色成自然流畅的文字）。
+# 多行用三个引号，例如：
+# custom_prompt = """
+# 把下面这段话改成适合发推特的一句话，只输出改好的文字：
+# {{text}}
+# """
+custom_prompt = ""
 
 # ---- 方案 A：云端（默认 Fireworks，任何兼容 OpenAI 接口的服务都行）----
 # API key 放在环境变量 FIREWORKS_API_KEY，或者项目目录下的 api_key.txt（第一行写 key）。
 polish_base_url = "https://api.fireworks.ai/inference/v1"
 api_key_env = "FIREWORKS_API_KEY"
-polish_model = "accounts/fireworks/routers/deepseek-v4p1-flash-1017-ultrafast"   # 快，便宜
+polish_model = "accounts/fireworks/models/deepseek-v4p1-flash-1017"   # 快，便宜
 long_model = "accounts/fireworks/routers/kimi-k3-fast"   # 长段口述用更聪明的模型（贵约 15 倍）
 long_min_chars = 60        # 识别结果达到这么多字就用 long_model；设成 99999 就等于不用
 long_model_levels = ["light", "strong"]

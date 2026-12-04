@@ -18,6 +18,9 @@ ROOT = Path(__file__).resolve().parent.parent
 @dataclass
 class Config:
     hotkey: str = "ctrl_r"            # pynput key name held to talk
+    trigger: str = "hold"             # hold: hold to talk; double_tap: tap, then press again and hold
+    double_tap_ms: int = 400          # double_tap: max gap between the tap and the second press
+    tap_max_ms: int = 300             # double_tap: a first press longer than this is not a tap
     min_hold_ms: int = 300            # shorter presses are ignored
     ui_delay_ms: int = 200            # show indicator/beep only after Ctrl is held this long
     sample_rate: int = 16000
@@ -25,7 +28,9 @@ class Config:
     asr_threads: int = 4
     polish: bool = True               # send transcript to the LLM for cleanup
     polish_level: str = "strong"     # light: fillers/corrections; strong: also merge & smooth
-    polish_model: str = "accounts/fireworks/routers/deepseek-v4p1-flash-1017-ultrafast"
+    translate_to: str = "english"     # 翻译 level: english/japanese/korean/french/german/spanish/chinese
+    custom_prompt: str = ""           # 自定义 level: your own prompt ({{text}} = transcript); "" = built-in
+    polish_model: str = "accounts/fireworks/models/deepseek-v4p1-flash-1017"
     long_model: str = "accounts/fireworks/routers/kimi-k3-fast"  # smarter, ~0.7s
     long_min_chars: int = 60          # transcripts this long go to long_model
     long_model_levels: list[str] = field(default_factory=lambda: ["light", "strong"])
